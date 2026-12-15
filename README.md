@@ -1,191 +1,126 @@
 # Lab Report Craft
 
-[![Version](https://img.shields.io/badge/version-v1.1.0--test.1-orange)](#versioning)
+English | [中文](README.zh-CN.md)
+
+[![Version](https://img.shields.io/badge/version-v1.1.0--test.1-orange)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Agent Skill](https://img.shields.io/badge/agent-Codex%20%7C%20Claude%20Code%20%7C%20Kimi%20Code-2ea44f)](#agent-integration)
+[![Agent Skill](https://img.shields.io/badge/agent-Codex%20%7C%20Claude%20Code%20%7C%20Kimi%20Code-2ea44f)](#install)
 
-An AI-agent skill for producing rigorous Chinese scientific lab reports with reproducible data analysis, LaTeX output, figure QA, and final submission gates.
+An agent skill for Codex, Claude Code and Kimi Code that writes Chinese university physics and engineering lab reports in LaTeX, where every result can be traced back to a script.
 
-这个项目面向 Codex、Claude Code、Kimi Code 等 AI agent，适用于大学物理、近代物理、工程实验等中文实验报告场景。它不是一个“报告模板合集”，而是一套可执行的工作流：先读讲义、再审数据、用脚本生成结果、用 LaTeX 引用数值、逐图视觉检查，最后用门禁脚本确认报告是否可以提交。
+It is for students who write lab reports (大学物理, 近代物理, engineering labs) in Chinese with `ctexart`, and who already use an AI coding agent. It is not a template pack: it is a workflow the agent follows, plus scripts that check the agent's work.
 
-## Why This Skill
+## The problem it solves
 
-实验报告最容易出错的地方通常不是文字不够多，而是这些问题：
+An AI agent can produce a lab report that looks finished and is still wrong:
 
-- 讲义要求没被完整执行
-- 数据和正文、表格、图中参数不一致
-- 拟合结果被手动复制后悄悄出错
-- PDF 图表缩略图看着正常，实际打开后图例、参数框或中文字体有问题
-- 最终提交前缺少系统性审校证据
+- a requirement from the lab handout was skipped;
+- a fitted value was copied by hand into the text and no longer matches the data;
+- the text, a table and a figure show three different numbers for the same quantity;
+- a figure looks fine as a thumbnail, but the legend covers the data or the Chinese font is missing.
 
-Lab Report Craft 把这些风险拆成明确步骤和脚本检查，让 AI agent 在写报告时留下可验证证据，而不是只给出“已检查”的口头结论。
+Lab Report Craft makes the agent read the handout first, compute every value with a script, insert values into LaTeX as macros instead of typing them, look at each rendered figure, and pass a set of checks before calling the report done. When something essential is unclear, such as a missing unit or an ambiguous requirement, the agent stops and asks instead of guessing.
 
-## Highlights
+## What a check looks like
 
-- **Lecture-driven workflow**: extract experiment requirements before touching data.
-- **Reproducible numerical pipeline**: generate `results/params.tex` from scripts and reference values from LaTeX macros.
-- **Figure-first QA**: convert PDF figures/pages to PNG and inspect actual rendered output.
-- **Cross-agent design**: works as a generic skill for Codex, Claude Code, and Kimi Code.
-- **Submission gates**: validate image paths, numerical provenance, LaTeX compilation, workflow evidence, and review status.
-- **Repair-friendly modes**: supports full reports, final submission checks, local repairs, figure-only work, and audits.
+A short report where the period and the length were typed by hand instead of coming from `results/params.tex`:
 
-## Suitable Tasks
+```text
+$ python3 scripts/check_numerical_pipeline.py report.tex --params results/params.tex --strict
 
-- Write or improve a Chinese physics/engineering lab report.
-- Process experimental data and generate publication-quality plots.
-- Fit experimental data to physical models and compare with accepted values.
-- Build `ctexart` LaTeX reports with formulas, tables, figures, and Chinese text.
-- Fix LaTeX compilation issues, missing figures, overlapping legends, parameter boxes, and layout defects.
-- Audit whether a report satisfies the original lab instruction sheet.
+📊 数值管线检查报告
+   总计发现数值: 3 个
+   🔴 高风险 (疑似手动输入): 2 个
+
+🔴 高风险项（建议核实是否应走数值管线）:
+   [6:13]     2.0143  |  ...单摆周期测得 $T = 2.0143\ \mathrm{s}$，摆长 $L...
+   [6:41]     1.0072  |  ...\mathrm{s}$，摆长 $L = 1.0072\ \mathrm{m}$。...
+```
+
+The fix is to generate those values in the analysis script and reference them as `\Tval` and `\Lval`. The script output is in Chinese because the reports are.
 
 ## Install
 
-Use a shared local source folder:
+1. Clone it into one shared folder:
 
-```bash
-mkdir -p ~/.ai-skills
-git clone https://github.com/Rtiming/lab-report-craft.git ~/.ai-skills/lab-report-craft
-```
+   ```bash
+   git clone https://github.com/Rtiming/lab-report-craft.git ~/.ai-skills/lab-report-craft
+   ```
 
-Then link it into the agents you use:
+2. Link it into the agents you use:
 
-```bash
-# Codex
-mkdir -p ~/.codex/skills
-ln -sfn ~/.ai-skills/lab-report-craft ~/.codex/skills/lab-report-craft
+   ```bash
+   # Codex
+   mkdir -p ~/.codex/skills && ln -sfn ~/.ai-skills/lab-report-craft ~/.codex/skills/lab-report-craft
+   # Claude Code
+   mkdir -p ~/.claude/skills && ln -sfn ~/.ai-skills/lab-report-craft ~/.claude/skills/lab-report-craft
+   # Kimi Code
+   mkdir -p ~/.kimi/skills && ln -sfn ~/.ai-skills/lab-report-craft ~/.kimi/skills/lab-report-craft
+   ```
 
-# Claude Code
-mkdir -p ~/.claude/skills ~/.claude/commands
-ln -sfn ~/.ai-skills/lab-report-craft ~/.claude/skills/lab-report-craft
-ln -sfn ~/.ai-skills/lab-report-craft/SKILL.md ~/.claude/commands/lab-report-craft.md
+3. Ask your agent, for example: "Use lab-report-craft to write the report from `handout.pdf` and `data.csv`." Or in Chinese: "用 lab-report-craft 根据讲义和数据写实验报告。"
 
-# Kimi Code
-mkdir -p ~/.kimi/skills
-ln -sfn ~/.ai-skills/lab-report-craft ~/.kimi/skills/lab-report-craft
-```
+## What you can ask for
 
-If you already maintain a central skill folder, keep this repository as the single source of truth and symlink from each agent-specific directory.
+| Mode | Use it when you want to | Checks it runs |
+|------|-------------------------|----------------|
+| `full-report` | write a complete report from the handout and data | the full workflow, stages 0–8: setup, reading the handout, data review, analysis, figures, collecting material, writing, proofreading, delivery |
+| `final-submit` | get a PDF ready to hand in | compilation, strict number check, workflow evidence, full validation |
+| `repair-only` | fix one thing: a compile error, a figure, a section | only checks related to the change |
+| `figure-only` | make, extract or inspect figures | renders to PNG and looks at the result |
+| `audit-only` | review a report you already have | the checks you choose |
 
-## Agent Integration
+Small repairs do not trigger the full submission gate, but the agent says which final checks have not been run.
 
-| Agent | Suggested path |
-|-------|----------------|
-| Codex | `~/.codex/skills/lab-report-craft` |
-| Claude Code | `~/.claude/skills/lab-report-craft` |
-| Claude command shortcut | `~/.claude/commands/lab-report-craft.md` |
-| Kimi Code | `~/.kimi/skills/lab-report-craft` |
-| Shared source | `~/.ai-skills/lab-report-craft` |
+## What it does not do
 
-After installation, ask the agent to use `lab-report-craft` for Chinese scientific lab reports, data analysis, figure QA, LaTeX report generation, or final submission checks.
+- It does not make up data. Missing or unclear data is a reason to stop and ask.
+- It targets Chinese reports built with `ctexart` and XeLaTeX. English reports and Word documents are not covered.
+- It does not replace your lab handout or your instructor's rules; the handout always wins.
 
-## Task Modes
+## Scripts
 
-| Mode | When to use | Expected checks |
-|------|-------------|-----------------|
-| `full-report` | Generate a complete report from instructions and data | Run the full stage 0-8 workflow |
-| `final-submit` | Prepare a final PDF for submission | Compile, strict numerical check, workflow evidence, full validation |
-| `repair-only` | Fix a local issue such as compilation, one figure, or one section | Run only checks related to the changed scope |
-| `figure-only` | Extract, generate, or inspect figures | Convert to PNG and visually inspect the actual output |
-| `audit-only` | Review an existing report | Select checks based on the audit goal |
+All scripts are plain Python and accept `--help`.
 
-The skill should not force final-submission gates for small repair tasks. It should still state what final checks remain unrun.
+| Script | What it checks or does |
+|--------|------------------------|
+| `scripts/check_numerical_pipeline.py` | finds numbers in the `.tex` that look typed by hand rather than coming from `params.tex` |
+| `scripts/validate_report.py` | runs image, number, compilation and evidence checks together |
+| `scripts/audit_workflow_evidence.py` | checks `workflow_evidence.json`: stages done, figures inspected, open issues, review status |
+| `scripts/compile_report.py` | runs XeLaTeX as many times as needed for stable references |
+| `scripts/pdf_to_png.py` | renders PDF figures or pages to PNG for visual checks |
+| `scripts/extract_figures_from_pdf.py` | pulls images or page screenshots out of a PDF, such as a handout |
 
-## Repository Layout
-
-| Path | Purpose |
-|------|---------|
-| `SKILL.md` | Main agent entrypoint and compact workflow instructions |
-| `references/workflow.md` | Detailed eight-stage workflow and rework rules |
-| `references/checklist.md` | Self-checks, page/figure/sentence review, teacher-review criteria |
-| `references/practical-guide.md` | Data processing, plotting, LaTeX, PDF/image handling |
-| `references/ask-user-guide.md` | Blocking vs preference-level uncertainty prompts |
-| `assets/template.tex` | Generic `ctexart` lab report template |
-| `scripts/compile_report.py` | Multi-run XeLaTeX compilation helper |
-| `scripts/pdf_to_png.py` | Convert PDF pages/figures to PNG for visual QA |
-| `scripts/extract_figures_from_pdf.py` | Extract embedded images or page screenshots from PDF files |
-| `scripts/check_numerical_pipeline.py` | Detect high-risk manually typed result numbers |
-| `scripts/audit_workflow_evidence.py` | Validate stage evidence, figure checks, unresolved issues, teacher review |
-| `scripts/validate_report.py` | Combined validation for images, numerical pipeline, compilation, and evidence |
-
-## Quick Start
-
-Create a report from the template:
+Typical use outside an agent:
 
 ```bash
 cp ~/.ai-skills/lab-report-craft/assets/template.tex report.tex
 python3 ~/.ai-skills/lab-report-craft/scripts/audit_workflow_evidence.py --init report.tex
-```
-
-Compile the report:
-
-```bash
 python3 ~/.ai-skills/lab-report-craft/scripts/compile_report.py report.tex --verbose
-```
-
-Run final validation:
-
-```bash
 python3 ~/.ai-skills/lab-report-craft/scripts/validate_report.py report.tex
 ```
 
-For local repair tasks:
-
-```bash
-# Check only image references
-python3 ~/.ai-skills/lab-report-craft/scripts/validate_report.py report.tex --check-images-only
-
-# Check numerical provenance
-python3 ~/.ai-skills/lab-report-craft/scripts/check_numerical_pipeline.py report.tex --params results/params.tex --strict
-
-# Render a figure or report page for visual inspection
-python3 ~/.ai-skills/lab-report-craft/scripts/pdf_to_png.py figures/result.pdf -o checks/
-python3 ~/.ai-skills/lab-report-craft/scripts/pdf_to_png.py report.pdf --all-pages -o checks/
-```
-
-## Quality Gates
-
-Final submission should pass these gates:
-
-1. **Requirement coverage**: the report follows the original lab instruction sheet.
-2. **Data review**: raw data, units, outliers, and handwritten records have been checked.
-3. **Numerical provenance**: final values come from scripts and `params.tex`, not manual copying.
-4. **Figure QA**: generated PDFs are rendered to PNG and visually inspected.
-5. **LaTeX build**: XeLaTeX compiles successfully with stable references.
-6. **Workflow evidence**: `workflow_evidence.json` records stage completion, figure checks, unresolved issues, and review status.
-
 ## Requirements
 
-Recommended environment:
+- Python 3.10 or newer, with `numpy`, `scipy`, `matplotlib`, `pandas`, `PyMuPDF` and `Pillow`
+- XeLaTeX with the `ctex` package (TeX Live or MacTeX)
+- Optional: `pdftotext` for reading PDF handouts
 
-- Python 3.10+
-- `numpy`, `scipy`, `matplotlib`, `pandas`
-- `PyMuPDF` (`fitz`) and `Pillow`
-- XeLaTeX with `ctexart` support
-- Optional: `pdftotext` for PDF text extraction
+## How it is organized
 
-Each script supports `--help`:
+| Path | Contents |
+|------|----------|
+| `SKILL.md` | what the agent reads first: modes, principles, the workflow in short |
+| `references/` | the full workflow (stages 0–8), self-check lists, practical notes on data, plotting and LaTeX, and when to ask the user |
+| `assets/template.tex` | a generic `ctexart` report template |
+| `scripts/` | the checks listed above |
+| `docs/` | notes for people working on this repository |
 
-```bash
-python3 ~/.ai-skills/lab-report-craft/scripts/validate_report.py --help
-```
+## Status
 
-## Versioning
+`v1.1.0-test.1` is a test release that reworked the skill to run the same way in Codex, Claude Code and Kimi Code. `v1.0` is the earlier stable baseline. See [CHANGELOG.md](CHANGELOG.md).
 
-| Version | Status | Notes |
-|---------|--------|-------|
-| `v1.0` | Stable baseline | Original public skill with core workflow, references, scripts, and project docs |
-| `v1.1.0-test.1` | Test release | Cross-agent wording, top-level `scripts/`, task modes, stricter validation, expanded README |
-
-The current branch tracks the test release. Use `v1.0` if you want the earlier stable baseline.
-
-## Maintenance
-
-- Keep `SKILL.md` compact and agent-oriented.
-- Put deterministic helpers in `scripts/`.
-- Put detailed operational guidance in `references/`.
-- Keep templates and reusable output assets in `assets/`.
-- Do not commit generated PDFs, LaTeX auxiliary files, `results/`, build outputs, or `__pycache__/`.
-- Run at least `python3 -m py_compile scripts/*.py` and the skill validator before publishing changes.
+Bug reports and examples of reports it got wrong are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
